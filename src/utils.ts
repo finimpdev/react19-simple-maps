@@ -27,6 +27,7 @@ export {
 } from './utils/geography-validation';
 
 export { createGeographyFetchError } from './utils/error-utils';
+export { sanitizeString, validateURL, validateNumber, validateCoordinates, validateArray, validateObject, sanitizeSVG, validateSecurityConfig, validateSRIConfig, validateClassName, validateStyleObject, validateEventHandler, validateComponentProps, validateProjectionConfig, configureValidation } from './utils/input-validation';
 export {
   configureSRI,
   enableStrictSRI,

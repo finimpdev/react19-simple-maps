@@ -1,23 +1,5 @@
+import { validateURL } from "./input-validation";
 import { createGeographyFetchError } from './error-utils';
-
-/**
- * Simple URL validation to avoid circular dependency
- * @param url - URL to validate
- * @returns Validated URL string
- */
-function validateURL(url: string): string {
-  if (!url || typeof url !== 'string') {
-    throw new Error('URL must be a non-empty string');
-  }
-
-  // Basic URL validation
-  try {
-    new URL(url);
-    return url.trim();
-  } catch {
-    throw new Error('Invalid URL format');
-  }
-}
 
 // Security configuration for geography fetching
 export interface GeographySecurityConfig {
@@ -95,42 +77,21 @@ export function enableDevelopmentMode(
  * @returns True if the hostname is a private IP address
  */
 function isPrivateIPAddress(hostname: string): boolean {
-  // Skip non-IP hostnames
-  if (!hostname || hostname === 'localhost') {
-    return false;
+  if (!hostname || hostname === 'localhost') return false;
+  const normalizedHostname = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+  const isIPv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(normalizedHostname);
+  const isIPv6 = normalizedHostname.includes(':');
+  if (!isIPv4 && !isIPv6) return false;
+  if (isIPv4) {
+    if (normalizedHostname === '0.0.0.0') return true;
+    const ipv4PrivateRanges = [/^10\./, /^172\.(1[6-9]|2[0-9]|3[01])\./, /^192\.168\./, /^127\./, /^169\.254\./];
+    for (const range of ipv4PrivateRanges) if (range.test(normalizedHostname)) return true;
   }
-
-  // IPv4 private ranges
-  const ipv4PrivateRanges = [
-    /^10\./, // 10.0.0.0/8
-    /^172\.(1[6-9]|2[0-9]|3[01])\./, // 172.16.0.0/12
-    /^192\.168\./, // 192.168.0.0/16
-    /^127\./, // 127.0.0.0/8 (loopback)
-    /^169\.254\./, // 169.254.0.0/16 (link-local)
-  ];
-
-  // Check IPv4 private ranges
-  for (const range of ipv4PrivateRanges) {
-    if (range.test(hostname)) {
-      return true;
-    }
+  if (isIPv6) {
+    const ipv6Host = normalizedHostname.toLowerCase();
+    const ipv6PrivateRanges = [/^::1$/, /^::$/, /^fe80:/, /^fc00:/, /^fd00:/, /^::ffff:(0:)?(\d{1,3}\.){3}\d{1,3}$/, /^::ffff:(0:)?7f/, /^::ffff:(0:)?0a/, /^::ffff:(0:)?ac1/, /^::ffff:(0:)?c0a8/, /^::ffff:(0:)?a9fe/];
+    for (const range of ipv6PrivateRanges) if (range.test(ipv6Host)) return true;
   }
-
-  // IPv6 private ranges (simplified check)
-  const ipv6PrivateRanges = [
-    /^::1$/, // ::1 (loopback)
-    /^fe80:/, // fe80::/10 (link-local)
-    /^fc00:/, // fc00::/7 (unique local)
-    /^fd00:/, // fd00::/8 (unique local)
-  ];
-
-  // Check IPv6 private ranges
-  for (const range of ipv6PrivateRanges) {
-    if (range.test(hostname)) {
-      return true;
-    }
-  }
-
   return false;
 }
 
@@ -151,7 +112,7 @@ export function validateGeographyUrl(url: string): void {
       if (parsedUrl.protocol !== 'https:') {
         throw createGeographyFetchError(
           'SECURITY_ERROR',
-          `Strict HTTPS-only mode: ${parsedUrl.protocol} is not allowed. Only HTTPS is permitted.`,
+          'Strict HTTPS-only mode: ' + parsedUrl.protocol + ' is not allowed. Only HTTPS is permitted.',
           url,
         );
       }
@@ -164,7 +125,7 @@ export function validateGeographyUrl(url: string): void {
           GEOGRAPHY_FETCH_CONFIG.ALLOWED_PROTOCOLS.join(', ');
         throw createGeographyFetchError(
           'SECURITY_ERROR',
-          `Unsupported protocol: ${parsedUrl.protocol}. Only ${allowedProtocols} are allowed.`,
+          'Unsupported protocol: ' + parsedUrl.protocol + '. Only ' + allowedProtocols + ' are allowed.',
           url,
         );
       }
@@ -204,7 +165,7 @@ export function validateGeographyUrl(url: string): void {
         // Development warning for HTTP localhost usage
         // eslint-disable-next-line no-console
         console.warn(
-          `Security Warning: Using HTTP for localhost (${url}). This should only be used in development.`,
+          'Security Warning: Using HTTP for localhost (' + url + '). This should only be used in development.',
         );
       }
     }
@@ -227,7 +188,7 @@ export function validateGeographyUrl(url: string): void {
     if (isPrivateIPAddress(parsedUrl.hostname)) {
       throw createGeographyFetchError(
         'SECURITY_ERROR',
-        `Access to private IP address ${parsedUrl.hostname} is not allowed`,
+        'Access to private IP address ' + parsedUrl.hostname + ' is not allowed',
         url,
       );
     }
@@ -235,7 +196,7 @@ export function validateGeographyUrl(url: string): void {
     if (error instanceof TypeError) {
       throw createGeographyFetchError(
         'VALIDATION_ERROR',
-        `Invalid URL format: ${url}`,
+        'Invalid URL format: ' + url,
         url,
         error,
       );
@@ -265,7 +226,7 @@ export function validateContentType(response: Response): void {
   if (!isValidType) {
     throw createGeographyFetchError(
       'VALIDATION_ERROR',
-      `Invalid content type: ${contentType}. Expected one of: ${GEOGRAPHY_FETCH_CONFIG.ALLOWED_CONTENT_TYPES.join(', ')}`,
+      'Invalid content type: ' + contentType + '. Expected one of: ' + GEOGRAPHY_FETCH_CONFIG.ALLOWED_CONTENT_TYPES.join(', '),
     );
   }
 }
@@ -284,7 +245,7 @@ export async function validateResponseSize(response: Response): Promise<void> {
     if (size > GEOGRAPHY_FETCH_CONFIG.MAX_RESPONSE_SIZE) {
       throw createGeographyFetchError(
         'VALIDATION_ERROR',
-        `Response too large: ${size} bytes. Maximum allowed: ${GEOGRAPHY_FETCH_CONFIG.MAX_RESPONSE_SIZE} bytes`,
+        'Response too large: ' + size + ' bytes. Maximum allowed: ' + GEOGRAPHY_FETCH_CONFIG.MAX_RESPONSE_SIZE + ' bytes',
       );
     }
   }
@@ -314,7 +275,7 @@ export async function readResponseWithSizeLimit(
     if (buffer.byteLength > maxBytes) {
       throw createGeographyFetchError(
         'VALIDATION_ERROR',
-        `Response too large: ${buffer.byteLength} bytes exceeds limit of ${maxBytes} bytes`,
+        'Response too large: ' + buffer.byteLength + ' bytes exceeds limit of ' + maxBytes + ' bytes',
       );
     }
     return buffer;
@@ -332,7 +293,7 @@ export async function readResponseWithSizeLimit(
       reader.cancel().catch(() => {});
       throw createGeographyFetchError(
         'VALIDATION_ERROR',
-        `Response too large: exceeded limit of ${maxBytes} bytes`,
+        'Response too large: exceeded limit of ' + maxBytes + ' bytes',
       );
     }
     chunks.push(value);
@@ -368,7 +329,7 @@ export function validateGeographyData(data: unknown): void {
   ) {
     throw createGeographyFetchError(
       'VALIDATION_ERROR',
-      `Invalid geography data: expected Topology or FeatureCollection, got ${obj.type}`,
+      'Invalid geography data: expected Topology or FeatureCollection, got ' + obj.type,
     );
   }
 }

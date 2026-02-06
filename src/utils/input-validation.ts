@@ -351,6 +351,8 @@ export function sanitizeSVG(svgContent: string): string {
       .replace(/<iframe[^>]*>.*?<\/iframe>/gis, '') // Remove iframe tags
       .replace(/<object[^>]*>.*?<\/object>/gis, '') // Remove object tags
       .replace(/<embed[^>]*>/gis, '') // Remove embed tags
+      .replace(/<animate[^>]*?(\/>|>.*?<\/animate>)/gis, "") // Remove animate tags
+      .replace(/<set[^>]*?(\/>|>.*?<\/set>)/gis, "") // Remove set tags
       .replace(/on\w+\s*=/gi, '') // Remove event handlers
       .replace(/javascript:/gi, '') // Remove javascript: URLs
       .replace(/data:(?!image\/)/gi, '') // Remove non-image data: URLs
@@ -610,12 +612,13 @@ export function validateEventHandler(input: unknown): Function | undefined {
   if (typeof input !== 'function') {
     throw createGeographyFetchError(
       'VALIDATION_ERROR',
-      'VALIDATION_ERROR',
-      `Event handler must be a function, got ${typeof input}`,
+      'Event handler must be a function',
     );
   }
 
   // Check if function has suspicious characteristics
+  // NOTE: This check is fragile and easily bypassed. It is intended as a
+  // basic deterrent, not a comprehensive security guarantee.
   const funcString = input.toString();
   const dangerousPatterns = [
     'eval(',
@@ -626,12 +629,15 @@ export function validateEventHandler(input: unknown): Function | undefined {
     'innerHTML',
     'outerHTML',
     'insertAdjacentHTML',
+    'atob(',
+    'btoa(',
+    '["constructor"]',
+    'constructor(',
   ];
 
   for (const pattern of dangerousPatterns) {
     if (funcString.includes(pattern)) {
       throw createGeographyFetchError(
-        'VALIDATION_ERROR',
         'SECURITY_ERROR',
         `Event handler contains potentially dangerous code: ${pattern}`,
       );

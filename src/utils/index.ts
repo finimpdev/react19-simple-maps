@@ -25,6 +25,8 @@ export {
   enableDevelopmentMode,
   DEFAULT_GEOGRAPHY_FETCH_CONFIG,
   DEVELOPMENT_GEOGRAPHY_FETCH_CONFIG,
+  // Input validation & sanitization
+  sanitizeString, validateURL, validateNumber, validateCoordinates, validateArray, validateObject, sanitizeSVG, validateSecurityConfig, validateSRIConfig, validateClassName, validateStyleObject, validateEventHandler, validateComponentProps, validateProjectionConfig, configureValidation,
   // Error utilities
   createGeographyFetchError,
   // SRI utilities
